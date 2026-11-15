@@ -1,0 +1,141 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: tienda-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres_tienda_2025}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - tienda-network
+
+  user-auth-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_NAME: user-auth-service
+    container_name: tienda-user-auth-service
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: 8081
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${DB_USERS_NAME:-db_tienda_users}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-postgres_tienda_2025}
+      JWT_SECRET: ${JWT_SECRET:-tienda-ecommerce-jwt-secret-key-2025-super-secure-256bits-hs256}
+      JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-86400000}
+    ports:
+      - "${USER_AUTH_PORT:-8081}:8081"
+    networks:
+      - tienda-network
+
+  catalog-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_NAME: catalog-service
+    container_name: tienda-catalog-service
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: 8082
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${DB_CATALOG_NAME:-db_tienda_catalog}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-postgres_tienda_2025}
+      JWT_SECRET: ${JWT_SECRET:-tienda-ecommerce-jwt-secret-key-2025-super-secure-256bits-hs256}
+    ports:
+      - "${CATALOG_PORT:-8082}:8082"
+    networks:
+      - tienda-network
+
+  contact-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_NAME: contact-service
+    container_name: tienda-contact-service
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: 8084
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${DB_CONTACT_NAME:-db_tienda_contact}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-postgres_tienda_2025}
+      JWT_SECRET: ${JWT_SECRET:-tienda-ecommerce-jwt-secret-key-2025-super-secure-256bits-hs256}
+    ports:
+      - "${CONTACT_PORT:-8084}:8084"
+    networks:
+      - tienda-network
+
+  bff-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_NAME: bff-service
+    container_name: tienda-bff-service
+    restart: unless-stopped
+    depends_on:
+      - user-auth-service
+      - catalog-service
+      - contact-service
+    environment:
+      SERVER_PORT: 8083
+      USER_AUTH_SERVICE_URL: ${USER_AUTH_SERVICE_URL:-http://user-auth-service:8081}
+      CATALOG_SERVICE_URL: ${CATALOG_SERVICE_URL:-http://catalog-service:8082}
+      CONTACT_SERVICE_URL: ${CONTACT_SERVICE_URL:-http://contact-service:8084}
+      JWT_SECRET: ${JWT_SECRET:-tienda-ecommerce-jwt-secret-key-2025-super-secure-256bits-hs256}
+    ports:
+      - "${BFF_PORT:-8083}:8083"
+    networks:
+      - tienda-network
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_NAME: api-gateway
+    container_name: tienda-api-gateway
+    restart: unless-stopped
+    depends_on:
+      - bff-service
+      - user-auth-service
+      - catalog-service
+      - contact-service
+    environment:
+      SERVER_PORT: 8080
+      BFF_SERVICE_URL: ${BFF_SERVICE_URL:-http://bff-service:8083}
+      USER_AUTH_SERVICE_URL: ${USER_AUTH_SERVICE_URL:-http://user-auth-service:8081}
+      CATALOG_SERVICE_URL: ${CATALOG_SERVICE_URL:-http://catalog-service:8082}
+      CONTACT_SERVICE_URL: ${CONTACT_SERVICE_URL:-http://contact-service:8084}
+    ports:
+      - "${API_GATEWAY_PORT:-8080}:8080"
+    networks:
+      - tienda-network
+
+volumes:
+  postgres_data:
+
+networks:
+  tienda-network:
+    driver: bridge

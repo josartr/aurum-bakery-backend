@@ -1,0 +1,77 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      globalcors:
+        add-to-simple-url-handler-mapping: true
+        cors-configurations:
+          '[/**]':
+            allowedOrigins:
+              - "http://localhost:5173"
+              - "http://localhost:3000"
+            allowedMethods:
+              - "*"
+            allowedHeaders:
+              - "*"
+            allowCredentials: true
+            maxAge: 3600
+      routes:
+        # Enrutamiento principal de API hacia el BFF
+        - id: bff-api-route
+          uri: ${BFF_SERVICE_URL:http://localhost:8083}
+          predicates:
+            - Path=/api/**
+
+        # Agregación de Swagger OpenAPI (/docs/{servicio}/v3/api-docs)
+        - id: bff-docs-route
+          uri: ${BFF_SERVICE_URL:http://localhost:8083}
+          predicates:
+            - Path=/docs/bff-service/**
+          filters:
+            - RewritePath=/docs/bff-service/?(?<segment>.*), /${segment}
+
+        - id: user-auth-docs-route
+          uri: ${USER_AUTH_SERVICE_URL:http://localhost:8081}
+          predicates:
+            - Path=/docs/user-auth-service/**
+          filters:
+            - RewritePath=/docs/user-auth-service/?(?<segment>.*), /${segment}
+
+        - id: catalog-docs-route
+          uri: ${CATALOG_SERVICE_URL:http://localhost:8082}
+          predicates:
+            - Path=/docs/catalog-service/**
+          filters:
+            - RewritePath=/docs/catalog-service/?(?<segment>.*), /${segment}
+
+        - id: contact-docs-route
+          uri: ${CONTACT_SERVICE_URL:http://localhost:8084}
+          predicates:
+            - Path=/docs/contact-service/**
+          filters:
+            - RewritePath=/docs/contact-service/?(?<segment>.*), /${segment}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    enabled: true
+    urls-primary-name: BFF Service
+    urls:
+      - name: BFF Service
+        url: /docs/bff-service/v3/api-docs
+      - name: User & Auth Service
+        url: /docs/user-auth-service/v3/api-docs
+      - name: Catalog Service
+        url: /docs/catalog-service/v3/api-docs
+      - name: Contact Service
+        url: /docs/contact-service/v3/api-docs
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway
