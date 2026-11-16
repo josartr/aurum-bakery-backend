@@ -14,6 +14,7 @@ dependencyManagement {
 dependencies {
     implementation("org.springframework.cloud:spring-cloud-starter-gateway")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
-    implementation("org.springdoc:springdoc-openapi-starter-webflux-ui:2.8.8")
+    implementation("org.springdoc:springdoc-openapi-starter-webflux-ui:2.8.9")
     testImplementation("org.springframework.boot:spring-boot-starter-test")
 }
+

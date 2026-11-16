@@ -32,7 +32,7 @@ users       catalog     contact
 | :--- | :--- | :--- | :--- |
 | `api-gateway` | `8080` | — | Punto de entrada único, CORS (`5173`, `3000`), Swagger UI agregado |
 | `bff-service` | `8083` | — | Proxy hacia microservicios + agregación `catalog-view` y `admin-dashboard` |
-| `user-auth-service` | `8081` | `db_tienda_users` | Registro, Login JWT (HS256 + HATEOAS), listado admin de usuarios |
+| `user-auth-service` | `8081` | `db_tienda_users` | RegisterPage, LoginPage JWT (HS256 + HATEOAS), listado admin de usuarios |
 | `catalog-service` | `8082` | `db_tienda_catalog` | Catálogo público de productos + CRUD administrativo |
 | `contact-service` | `8084` | `db_tienda_contact` | Formulario público de contacto + gestión admin (`UNREAD`, `READ`, `REPLIED`) |
 
@@ -70,7 +70,7 @@ La migración `V2__seed_admin.sql` en `user-auth-service` crea automáticamente 
 
 ## 4. Pruebas rápidas con `curl` (vía API Gateway `:8080`)
 
-### Login de Administrador
+### LoginPage de Administrador
 ```bash
 curl -X POST http://localhost:8080/api/auth/login \
   -H "Content-Type: application/json" \
