@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="ProjectModuleManager">
+    <modules>
+      <module fileurl="file://$PROJECT_DIR$/.idea/modules/bff-service/tienda-microservices.bff-service.main.iml" filepath="$PROJECT_DIR$/.idea/modules/bff-service/tienda-microservices.bff-service.main.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/modules/catalog-service/tienda-microservices.catalog-service.main.iml" filepath="$PROJECT_DIR$/.idea/modules/catalog-service/tienda-microservices.catalog-service.main.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/modules/contact-service/tienda-microservices.contact-service.main.iml" filepath="$PROJECT_DIR$/.idea/modules/contact-service/tienda-microservices.contact-service.main.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/modules/user-auth-service/tienda-microservices.user-auth-service.main.iml" filepath="$PROJECT_DIR$/.idea/modules/user-auth-service/tienda-microservices.user-auth-service.main.iml" />
+    </modules>
+  </component>
+</project>
