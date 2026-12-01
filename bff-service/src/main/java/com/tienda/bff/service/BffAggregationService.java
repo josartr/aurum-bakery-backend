@@ -33,7 +33,7 @@ public class BffAggregationService {
 
     public Mono<CatalogViewResponse> getCatalogView() {
         return catalogWebClient.get()
-                .uri("/api/products")
+                .uri("/api/v1/products")
                 .retrieve()
                 .bodyToFlux(ProductItem.class)
                 .collectList()
@@ -52,20 +52,20 @@ public class BffAggregationService {
         jwtTokenInspector.requireAdmin(authorizationHeader);
 
         Mono<List<UserItem>> usersMono = userAuthWebClient.get()
-                .uri("/api/users")
+                .uri("/api/v1/users")
                 .header(HttpHeaders.AUTHORIZATION, authorizationHeader)
                 .retrieve()
                 .bodyToFlux(UserItem.class)
                 .collectList();
 
         Mono<List<ProductItem>> productsMono = catalogWebClient.get()
-                .uri("/api/products")
+                .uri("/api/v1/products")
                 .retrieve()
                 .bodyToFlux(ProductItem.class)
                 .collectList();
 
         Mono<List<ContactMessageItem>> unreadMessagesMono = contactWebClient.get()
-                .uri("/api/contact?status=UNREAD")
+                .uri("/api/v1/contact?status=UNREAD")
                 .header(HttpHeaders.AUTHORIZATION, authorizationHeader)
                 .retrieve()
                 .bodyToFlux(ContactMessageItem.class)

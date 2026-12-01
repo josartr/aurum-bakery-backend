@@ -70,6 +70,12 @@ public class BffProxyService {
                                         if (response.headers().contentType().isPresent()) {
                                             respHeaders.setContentType(response.headers().contentType().get());
                                         }
+                                        // Se copia Location para que funcionen las redirecciones 302
+                                        // (ej. el retorno de Webpay hacia la página de resultado del front).
+                                        String location = response.headers().asHttpHeaders().getFirst(HttpHeaders.LOCATION);
+                                        if (location != null) {
+                                            respHeaders.set(HttpHeaders.LOCATION, location);
+                                        }
                                         return ResponseEntity
                                                 .status(response.statusCode())
                                                 .headers(respHeaders)

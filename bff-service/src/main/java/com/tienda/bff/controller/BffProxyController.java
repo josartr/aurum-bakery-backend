@@ -16,22 +16,31 @@ public class BffProxyController {
 
     private final BffProxyService bffProxyService;
 
-    @RequestMapping("/api/auth/**")
+    @RequestMapping("/api/v1/auth/**")
     public Mono<ResponseEntity<byte[]>> proxyAuth(ServerWebExchange exchange) {
         return bffProxyService.forwardToUserAuth(exchange);
     }
 
-    @RequestMapping("/api/users/**")
+    @RequestMapping("/api/v1/users/**")
     public Mono<ResponseEntity<byte[]>> proxyUsers(ServerWebExchange exchange) {
         return bffProxyService.forwardToUserAuth(exchange);
     }
 
-    @RequestMapping("/api/products/**")
+    @RequestMapping("/api/v1/products/**")
     public Mono<ResponseEntity<byte[]>> proxyProducts(ServerWebExchange exchange) {
         return bffProxyService.forwardToCatalog(exchange);
     }
 
-    @RequestMapping("/api/contact/**")
+    /**
+     * Pedidos y pagos Webpay viven en catalog-service porque necesitan validar
+     * precio y stock en la misma transacción de base de datos que el inventario.
+     */
+    @RequestMapping({"/api/v1/orders/**", "/api/v1/payments/**"})
+    public Mono<ResponseEntity<byte[]>> proxyOrders(ServerWebExchange exchange) {
+        return bffProxyService.forwardToCatalog(exchange);
+    }
+
+    @RequestMapping("/api/v1/contact/**")
     public Mono<ResponseEntity<byte[]>> proxyContact(ServerWebExchange exchange) {
         return bffProxyService.forwardToContact(exchange);
     }

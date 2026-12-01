@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 
 @RestController
-@RequestMapping("/api/bff")
+@RequestMapping("/api/v1/bff")
 @RequiredArgsConstructor
 @Tag(name = "BFF Agregación", description = "Endpoints compuestos para optimizar vistas del frontend")
 public class BffAggregationController {

@@ -8,7 +8,7 @@ Backend modular para **Aurum Bakery** basado en **Java 21**, **Spring Boot 3.5.0
 
 ```text
 Frontend React + Vite (http://localhost:3000)
-       │  Axios (VITE_API_URL=http://localhost:8080/api)
+       │  Axios (VITE_API_URL=http://localhost:8080/api/v1)
        │  Authorization: Bearer <JWT>
        ▼
 ┌─────────────────────────────────────────┐
@@ -17,7 +17,7 @@ Frontend React + Vite (http://localhost:3000)
                    │  /api/**
                    ▼
 ┌─────────────────────────────────────────┐
-│  bff-service (:8083)                    │  Proxy transparente + Agregación (/api/bff/catalog-view, /api/bff/admin-dashboard)
+│  bff-service (:8083)                    │  Proxy transparente + Agregación (/api/v1/bff/catalog-view, /api/v1/bff/admin-dashboard)
 └───┬──────────────────┬──────────────┬───┘
     │                  │              │
     ▼                  ▼              ▼
@@ -90,49 +90,89 @@ docker compose up -d --build --no-deps catalog-service
 
 ---
 
-## 4. Mapa de Endpoints HTTP (vía API Gateway `:8080`)
+## 4. Mapa de Endpoints HTTP — API v1 (vía API Gateway `:8080`)
+
+Todas las rutas están **versionadas** bajo `/api/v1`. Roles: `CLIENT`, `SELLER` (vendedor) y `ADMIN`.
 
 | Método | Ruta | Acceso | Descripción |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/auth/register` | Público | Registra un cliente (`CLIENT`) y retorna JWT + `_links` HATEOAS |
-| `POST` | `/api/auth/login` | Público | Valida credenciales y retorna JWT + `_links` HATEOAS |
-| `GET` | `/api/users` | `ADMIN` | Lista todos los usuarios registrados |
-| `GET` | `/api/bff/catalog-view` | Público | Retorna productos activos, categorías únicas ordenadas y total |
-| `GET` | `/api/bff/admin-dashboard` | `ADMIN` | Métricas agregadas (`totalUsers`, `totalProducts`, `unreadMessagesCount`, `unreadMessages`) |
-| `GET` | `/api/products` | Público | Lista productos activos (filtro opcional `?category=`) |
-| `GET` | `/api/products/{id}` | Público | Detalle de un producto activo |
-| `POST` | `/api/products` | `ADMIN` | Crea un producto |
-| `PUT` | `/api/products/{id}` | `ADMIN` | Actualiza un producto existente |
-| `DELETE` | `/api/products/{id}` | `ADMIN` | Elimina un producto |
-| `POST` | `/api/contact` | Público | Envía un mensaje de contacto (`status = UNREAD`) |
-| `GET` | `/api/contact` | `ADMIN` | Lista mensajes (filtro opcional `?status=UNREAD\|READ\|REPLIED`) |
-| `PATCH` | `/api/contact/{id}/read` | `ADMIN` | Marca un mensaje como `READ` |
-| `DELETE` | `/api/contact/{id}` | `ADMIN` | Elimina un mensaje de contacto |
+| `POST` | `/api/v1/auth/register` | Público | Registra un cliente (`CLIENT`) y retorna JWT + `_links` HATEOAS |
+| `POST` | `/api/v1/auth/login` | Público | Valida credenciales y retorna JWT + `_links` HATEOAS |
+| `GET` | `/api/v1/users` | `ADMIN` | Lista todos los usuarios registrados |
+| `GET` | `/api/v1/bff/catalog-view` | Público | Productos activos (con tamaños), categorías únicas y total |
+| `GET` | `/api/v1/bff/admin-dashboard` | `ADMIN` | Métricas agregadas de 3 microservicios en paralelo |
+| `GET` | `/api/v1/products` | Público | Lista productos activos (filtro opcional `?category=`) |
+| `GET` | `/api/v1/products/{id}` | Público | Detalle de un producto activo |
+| `POST` | `/api/v1/products` | `ADMIN` | Crea un producto |
+| `PUT` | `/api/v1/products/{id}` | `ADMIN` | Actualiza un producto existente |
+| `DELETE` | `/api/v1/products/{id}` | `ADMIN` | Elimina un producto |
+| `POST` | `/api/v1/orders/checkout` | Autenticado | Crea pedido (precios desde BD) e inicia pago Webpay |
+| `GET` | `/api/v1/orders/my` | Autenticado | Pedidos del usuario del token |
+| `GET` | `/api/v1/orders/{buyOrder}` | Dueño / `SELLER` / `ADMIN` | Detalle de un pedido |
+| `GET` | `/api/v1/orders` | `SELLER`, `ADMIN` | Lista todas las órdenes |
+| `GET/POST` | `/api/v1/payments/webpay/return` | Público (Transbank) | Retorno de Webpay: commit y redirección al frontend |
+| `POST` | `/api/v1/contact` | Público | Envía un mensaje de contacto (`status = UNREAD`) |
+| `GET` | `/api/v1/contact` | `ADMIN` | Lista mensajes (filtro opcional `?status=UNREAD\|READ\|REPLIED`) |
+| `PATCH` | `/api/v1/contact/{id}/read` | `ADMIN` | Marca un mensaje como `READ` |
+| `DELETE` | `/api/v1/contact/{id}` | `ADMIN` | Elimina un mensaje de contacto |
+
+Códigos de error: `400` validación, `401` sin token / token vencido, `403` rol insuficiente, `404` no existe, `409` conflicto (email duplicado, sin stock), `502` falla de Transbank.
+
+### Usuarios de prueba
+
+| Rol | Email | Contraseña |
+| :--- | :--- | :--- |
+| `ADMIN` | `admin@tienda.cl` | `admin123` |
+| `SELLER` | `vendedor@tienda.cl` | `vendedor123` (se crea al iniciar `user-auth-service`) |
+| `CLIENT` | registrarse desde `/register` | — |
+
+### Pago con Transbank Webpay Plus (ambiente de integración)
+
+```text
+1. React  ── POST /api/v1/orders/checkout ──►  catalog-service  (recalcula total, valida stock, pedido PENDING_PAYMENT)
+2. catalog-service ── POST /transactions ──►  Transbank         (retorna token + url)
+3. React  ── form POST token_ws ──►  Webpay   (el usuario paga)
+4. Webpay ── redirige el navegador ──►  /api/v1/payments/webpay/return
+5. catalog-service ── PUT /transactions/{token} (commit) ──► Transbank  → PAID / REJECTED, descuenta stock
+6. catalog-service ── 302 ──►  http://localhost:3000/#/pago/resultado?status=PAID&buyOrder=...
+```
+
+Tarjetas de prueba: **VISA `4051 8856 0044 6623`** (aprobada), CVV `123`, cualquier fecha futura; **Mastercard `5186 0595 5959 0568`** (rechazada). En la autenticación del banco: RUT `11.111.111-1`, clave `123`.
+
+### Tests
+
+```bash
+./gradlew test        # o en IntelliJ: clic derecho sobre src/test → Run 'Tests'
+```
+
+- `catalog-service`: `ProductServiceTest`, `OrderServiceTest` (precios desde BD, stock, tamaños, commit aprobado/rechazado, idempotencia).
+- `user-auth-service`: `AuthServiceTest` (BCrypt, rol CLIENT, email duplicado, credenciales inválidas), `JwtServiceTest` (claims, expiración, firma).
 
 ---
 
 ## 5. Documentación Complementaria y Pruebas
 
 - **Bitácora, arquitectura de conexión, guía de estudio y explicación de solicitudes HTTP:** [`docs/BITACORA_GUIA_ESTUDIO_HTTP.md`](docs/BITACORA_GUIA_ESTUDIO_HTTP.md)
+- **Colección Postman:** [`docs/AurumBakery.postman_collection.json`](docs/AurumBakery.postman_collection.json) (Import → File; ejecuta primero los logins)
 - **Colección HTTP ejecutable (IntelliJ / VS Code REST Client):** [`docs/api-requests.http`](docs/api-requests.http)
 
 ### Pruebas rápidas con `curl`
 
 ```bash
 # 1. Login de Administrador
-curl -X POST http://localhost:8080/api/auth/login \
+curl -X POST http://localhost:8080/api/v1/auth/login \
   -H "Content-Type: application/json" \
   -d '{"email":"admin@tienda.cl","password":"admin123"}'
 
 # 2. Vista Agregada de Catálogo (BFF)
-curl http://localhost:8080/api/bff/catalog-view
+curl http://localhost:8080/api/v1/bff/catalog-view
 
 # 3. Dashboard Administrativo Agregado (BFF - Solo ADMIN)
-curl http://localhost:8080/api/bff/admin-dashboard \
+curl http://localhost:8080/api/v1/bff/admin-dashboard \
   -H "Authorization: Bearer <TOKEN_JWT>"
 
 # 4. Enviar Mensaje de Contacto (Público)
-curl -X POST http://localhost:8080/api/contact \
+curl -X POST http://localhost:8080/api/v1/contact \
   -H "Content-Type: application/json" \
   -d '{
     "name": "Camila Soto",

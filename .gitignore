@@ -1,0 +1,14 @@
+# Gradle
+.gradle/
+build/
+**/build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# IntelliJ
+.idea/workspace.xml
+.idea/shelf/
+out/
+*.iml
+
+# Entorno (secretos)
+.env

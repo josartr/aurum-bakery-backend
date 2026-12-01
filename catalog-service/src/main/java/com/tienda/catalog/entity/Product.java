@@ -5,6 +5,8 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
@@ -15,6 +17,8 @@ import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "products")
@@ -52,6 +56,12 @@ public class Product {
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
+
+    // Un producto tiene 0..N tamaños. mappedBy indica que la FK vive en ProductSize.product.
+    @OneToMany(mappedBy = "product")
+    @OrderBy("price ASC")
+    @Builder.Default
+    private List<ProductSize> sizes = new ArrayList<>();
 
     @PrePersist
     protected void onCreate() {

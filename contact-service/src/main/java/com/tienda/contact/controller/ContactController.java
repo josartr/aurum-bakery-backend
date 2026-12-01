@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/contact")
+@RequestMapping("/api/v1/contact")
 @RequiredArgsConstructor
 @Tag(name = "Contacto", description = "Formulario público de contacto y bandeja administrativa")
 public class ContactController {
