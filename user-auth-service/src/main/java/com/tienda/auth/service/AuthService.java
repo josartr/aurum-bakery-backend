@@ -72,11 +72,15 @@ public class AuthService {
         } else {
             model.add(linkTo(methodOn(AuthController.class).login(null)).withSelfRel());
         }
-        model.add(Link.of("/api/products", "catalog"));
-        model.add(Link.of("/api/bff/catalog-view", "catalog-view"));
+        model.add(Link.of("/api/v1/products", "catalog"));
+        model.add(Link.of("/api/v1/bff/catalog-view", "catalog-view"));
+        if (response.role() == Role.SELLER) {
+            model.add(Link.of("/api/v1/orders", "orders"));
+        }
         if (response.role() == Role.ADMIN) {
+            model.add(Link.of("/api/v1/orders", "orders"));
             model.add(linkTo(methodOn(UserController.class).findAll()).withRel("users"));
-            model.add(Link.of("/api/bff/admin-dashboard", "admin-dashboard"));
+            model.add(Link.of("/api/v1/bff/admin-dashboard", "admin-dashboard"));
         }
         return model;
     }

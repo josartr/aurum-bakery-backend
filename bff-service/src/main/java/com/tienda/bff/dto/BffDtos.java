@@ -18,7 +18,14 @@ public final class BffDtos {
             String category,
             String imageUrl,
             Boolean active,
-            OffsetDateTime createdAt
+            OffsetDateTime createdAt,
+            List<SizeItem> sizes
+    ) {
+    }
+
+    public record SizeItem(
+            String label,
+            BigDecimal price
     ) {
     }
 
