@@ -39,15 +39,15 @@ Al cruzar `aurum-bakery-backend` con `C:\Users\jart-\Documents\Proyectos\Aurum-B
    - `src/services/authService.js`: persistencia automática de `token` y `user` tanto en `login()` como en `register()`.
    - `src/services/bffService.js` y `src/services/contactService.js`: se agregaron `getCatalogView()` y `delete(id)`.
    - `src/pages/LoginPage.jsx` y `src/pages/RegisterPage.jsx`: conectados a `authService` + `useAuth().login` con manejo de errores del backend y loading.
-   - `src/pages/AdminDashboardPage.jsx`: corregidos `unreadMessagesCount`, `status === 'UNREAD'`, eliminación de mensajes (`DELETE /api/contact/{id}`), actualización de métricas en tiempo real y mensajes de éxito/error.
-   - `src/utils/catalogMapper.js` + `src/pages/Catalogo.jsx` + `src/pages/Inicio.jsx`: implementado **enfoque híbrido** (`GET /api/bff/catalog-view` fusionado con `products.js` para mantener intactas las fotografías locales, badges, unidades, sabores y 3 tamaños por torta, mientras precios, stock y altas/bajas desde Admin vienen en vivo desde PostgreSQL).
+   - `src/pages/AdminDashboardPage.jsx`: corregidos `unreadMessagesCount`, `status === 'UNREAD'`, eliminación de mensajes (`DELETE /api/v1/contact/{id}`), actualización de métricas en tiempo real y mensajes de éxito/error.
+   - `src/utils/catalogMapper.js` + `src/pages/Catalogo.jsx` + `src/pages/Inicio.jsx`: implementado **enfoque híbrido** (`GET /api/v1/bff/catalog-view` fusionado con `products.js` para mantener intactas las fotografías locales, badges, unidades, sabores y 3 tamaños por torta, mientras precios, stock y altas/bajas desde Admin vienen en vivo desde PostgreSQL).
    - `src/components/Header.test.jsx` y `src/pages/Contacto.test.jsx`: actualizados para envolver con `MemoryRouter`/`AuthProvider` y mockear `contactService.send`.
 
 ### Fase D — Verificación ejecutada
 - **Backend E2E (`http://localhost:8080/api`):**
-  - `GET /api/bff/catalog-view` → `24` productos y `6` categorías.
-  - `POST /api/auth/login` (`admin@tienda.cl`) → JWT `ADMIN`.
-  - `GET /api/bff/admin-dashboard` → `{ totalUsers: 1, totalProducts: 24, unreadMessagesCount: 0 }`.
+  - `GET /api/v1/bff/catalog-view` → `24` productos y `6` categorías.
+  - `POST /api/v1/auth/login` (`admin@tienda.cl`) → JWT `ADMIN`.
+  - `GET /api/v1/bff/admin-dashboard` → `{ totalUsers: 1, totalProducts: 24, unreadMessagesCount: 0 }`.
   - Ciclo completo de contacto (`POST` → `PATCH /read` → `DELETE`) verificado con estados `UNREAD` → `READ` → `204`.
 - **Frontend (`Aurum-Bakery`):**
   - `npm run build` (`vite build`): compilación exitosa.
@@ -69,12 +69,12 @@ Al cruzar `aurum-bakery-backend` con `C:\Users\jart-\Documents\Proyectos\Aurum-B
    ▼
 [bff-service :8083] (Spring WebFlux + WebClient)
    │  • Proxy transparente (BffProxyController):
-   │      /api/auth/**, /api/users/** ──► user-auth-service:8081
-   │      /api/products/**            ──► catalog-service:8082
-   │      /api/contact/**             ──► contact-service:8084
+   │      /api/v1/auth/**, /api/v1/users/** ──► user-auth-service:8081
+   │      /api/v1/products/**            ──► catalog-service:8082
+   │      /api/v1/contact/**             ──► contact-service:8084
    │  • Endpoints compuestos (BffAggregationController):
-   │      GET /api/bff/catalog-view     ──► consulta catalog-service y calcula categorías
-   │      GET /api/bff/admin-dashboard  ──► valida rol ADMIN (JwtTokenInspector) y
+   │      GET /api/v1/bff/catalog-view     ──► consulta catalog-service y calcula categorías
+   │      GET /api/v1/bff/admin-dashboard  ──► valida rol ADMIN (JwtTokenInspector) y
    │                                        combina en paralelo con Mono.zip(...)
    │                                        usuarios + productos + mensajes UNREAD
    ▼
@@ -86,7 +86,7 @@ Al cruzar `aurum-bakery-backend` con `C:\Users\jart-\Documents\Proyectos\Aurum-B
 
 ### Flujo del Enfoque Híbrido en el Catálogo
 1. `Catalogo.jsx` e `Inicio.jsx` arrancan con `staticProducts` (`src/data/products.js`) como estado inicial (render inmediato sin parpadeo y compatibilidad con tests).
-2. Al montar, llaman a `GET http://localhost:8080/api/bff/catalog-view`.
+2. Al montar, llaman a `GET http://localhost:8080/api/v1/bff/catalog-view`.
 3. `mergeCatalogProducts()` (`src/utils/catalogMapper.js`) cruza cada producto de PostgreSQL por nombre:
    - Si coincide con uno de los 24 productos base, conserva su fotografía importada por Vite, `badge`, `unit`, `details`, `options` y `sizes`, pero **sobrescribe `id`, `price`, `stock`, `description`, `category` y `active` desde el backend**.
    - Si fue creado recientemente desde `#/admin`, lo coloca al inicio del catálogo con insignia `"Nuevo"` y la `imageUrl` ingresada (o imagen fallback).
@@ -98,7 +98,7 @@ Al cruzar `aurum-bakery-backend` con `C:\Users\jart-\Documents\Proyectos\Aurum-B
 ### 3.1 Arquitectura de Microservicios y Patrones
 - **API Gateway (`api-gateway`):** Punto único de entrada (`:8080`). Centraliza CORS (así el navegador solo habla con un origen backend), oculta puertos internos (`8081..8084`) y agrega la documentación OpenAPI de todos los servicios en un solo Swagger UI.
 - **BFF — Backend for Frontend (`bff-service`):** Capa intermedia adaptada a las necesidades de la UI React.
-  - Evita que el frontend haga múltiples llamadas separadas en pantallas complejas: `GET /api/bff/admin-dashboard` usa programación reactiva (`Mono.zip`) en `BffAggregationService` para consultar en paralelo a `user-auth-service`, `catalog-service` y `contact-service`.
+  - Evita que el frontend haga múltiples llamadas separadas en pantallas complejas: `GET /api/v1/bff/admin-dashboard` usa programación reactiva (`Mono.zip`) en `BffAggregationService` para consultar en paralelo a `user-auth-service`, `catalog-service` y `contact-service`.
   - Además actúa como proxy transparente (`BffProxyController`) manteniendo los encabezados `Authorization` y `Content-Type`.
 - **Database per Service:** Cada microservicio de dominio tiene su propia base de datos en PostgreSQL (`db_tienda_users`, `db_tienda_catalog`, `db_tienda_contact`) gestionada con **Flyway** (migraciones versionadas `V1`, `V2`, `V3` con validación de checksum). Ningún servicio consulta las tablas de otro directamente.
 
@@ -126,7 +126,7 @@ Al cruzar `aurum-bakery-backend` con `C:\Users\jart-\Documents\Proyectos\Aurum-B
 
 Todas las solicitudes del frontend pasan por **`http://localhost:8080`** (`api-gateway`).
 
-### 4.1 Registro de Cliente — `POST /api/auth/register`
+### 4.1 Registro de Cliente — `POST /api/v1/auth/register`
 - **Acceso:** Público.
 - **Flujo:** React (`RegisterPage.jsx`) → Gateway (`:8080`) → BFF proxy (`:8083`) → `user-auth-service` (`:8081`).
 - **Headers:** `Content-Type: application/json`
@@ -147,15 +147,15 @@ Todas las solicitudes del frontend pasan por **`http://localhost:8080`** (`api-g
     "role": "CLIENT",
     "fullName": "Sofía Martínez",
     "_links": {
-      "self": { "href": "http://user-auth-service:8081/api/auth/register" },
-      "login": { "href": "http://user-auth-service:8081/api/auth/login" },
-      "catalog": { "href": "/api/products" },
-      "catalog-view": { "href": "/api/bff/catalog-view" }
+      "self": { "href": "http://user-auth-service:8081/api/v1/auth/register" },
+      "login": { "href": "http://user-auth-service:8081/api/v1/auth/login" },
+      "catalog": { "href": "/api/v1/products" },
+      "catalog-view": { "href": "/api/v1/bff/catalog-view" }
     }
   }
   ```
 
-### 4.2 Inicio de Sesión — `POST /api/auth/login`
+### 4.2 Inicio de Sesión — `POST /api/v1/auth/login`
 - **Acceso:** Público.
 - **Body:**
   ```json
@@ -167,15 +167,15 @@ Todas las solicitudes del frontend pasan por **`http://localhost:8080`** (`api-g
 - **Qué ocurre:** `AuthService` busca el usuario por email (`IgnoreCase`), compara la contraseña con BCrypt (`PasswordEncoder.matches`) y genera un JWT HS256. Si falla, retorna **`401 Unauthorized`**.
 - **Respuesta (`200 OK`):** Igual que registro, y si `role` es `ADMIN` añade los enlaces HATEOAS `users` y `admin-dashboard`. En el frontend, `authService.login()` guarda `token` y `user` en `localStorage` y `AuthContext` navega a `#/admin`.
 
-### 4.3 Listar Usuarios — `GET /api/users`
+### 4.3 Listar Usuarios — `GET /api/v1/users`
 - **Acceso:** Exclusivo `ADMIN`.
 - **Headers:** `Authorization: Bearer <TOKEN_JWT>`
 - **Qué ocurre:** `JwtAuthFilter` valida el JWT y `SecurityConfig` + `@PreAuthorize("hasRole('ADMIN')")` exigen rol `ADMIN`. Sin rol `ADMIN` devuelve **`403 Forbidden`**.
 - **Respuesta (`200 OK`):** Arreglo de `UserResponse` ordenados por `createdAt` descendente (sin exponer el campo `password`).
 
-### 4.4 Vista Agregada de Catálogo (BFF) — `GET /api/bff/catalog-view`
+### 4.4 Vista Agregada de Catálogo (BFF) — `GET /api/v1/bff/catalog-view`
 - **Acceso:** Público.
-- **Qué ocurre:** El BFF consulta `GET /api/products` a `catalog-service`, extrae las categorías únicas ordenadas alfabéticamente y empaqueta todo en una sola respuesta para el frontend (`Catalogo.jsx` e `Inicio.jsx`).
+- **Qué ocurre:** El BFF consulta `GET /api/v1/products` a `catalog-service`, extrae las categorías únicas ordenadas alfabéticamente y empaqueta todo en una sola respuesta para el frontend (`Catalogo.jsx` e `Inicio.jsx`).
 - **Respuesta (`200 OK`):**
   ```json
   {
@@ -197,10 +197,10 @@ Todas las solicitudes del frontend pasan por **`http://localhost:8080`** (`api-g
   }
   ```
 
-### 4.5 Dashboard Administrativo (BFF) — `GET /api/bff/admin-dashboard`
+### 4.5 Dashboard Administrativo (BFF) — `GET /api/v1/bff/admin-dashboard`
 - **Acceso:** Exclusivo `ADMIN`.
 - **Headers:** `Authorization: Bearer <TOKEN_JWT>`
-- **Qué ocurre:** `JwtTokenInspector` verifica firma y rol `ADMIN` en el BFF; luego `Mono.zip` ejecuta en paralelo `GET /api/users`, `GET /api/products` y `GET /api/contact?status=UNREAD`.
+- **Qué ocurre:** `JwtTokenInspector` verifica firma y rol `ADMIN` en el BFF; luego `Mono.zip` ejecuta en paralelo `GET /api/v1/users`, `GET /api/v1/products` y `GET /api/v1/contact?status=UNREAD`.
 - **Respuesta (`200 OK`):**
   ```json
   {
@@ -211,10 +211,10 @@ Todas las solicitudes del frontend pasan por **`http://localhost:8080`** (`api-g
   }
   ```
 
-### 4.6 CRUD de Productos — `/api/products`
-- **`GET /api/products?category=Tortas` (Público):** Lista productos activos (filtrados opcionalmente por categoría).
-- **`GET /api/products/{id}` (Público):** Devuelve el producto activo o **`404 Not Found`**.
-- **`POST /api/products` (`ADMIN`):** Crea un producto en `db_tienda_catalog` y retorna **`201 Created`**.
+### 4.6 CRUD de Productos — `/api/v1/products`
+- **`GET /api/v1/products?category=Tortas` (Público):** Lista productos activos (filtrados opcionalmente por categoría).
+- **`GET /api/v1/products/{id}` (Público):** Devuelve el producto activo o **`404 Not Found`**.
+- **`POST /api/v1/products` (`ADMIN`):** Crea un producto en `db_tienda_catalog` y retorna **`201 Created`**.
   ```json
   {
     "name": "Tarta de Pistacho y Frambuesa",
@@ -226,11 +226,11 @@ Todas las solicitudes del frontend pasan por **`http://localhost:8080`** (`api-g
     "active": true
   }
   ```
-- **`PUT /api/products/{id}` (`ADMIN`):** Actualiza todos los campos del producto y retorna **`200 OK`**.
-- **`DELETE /api/products/{id}` (`ADMIN`):** Elimina el producto de la BD y retorna **`204 No Content`**.
+- **`PUT /api/v1/products/{id}` (`ADMIN`):** Actualiza todos los campos del producto y retorna **`200 OK`**.
+- **`DELETE /api/v1/products/{id}` (`ADMIN`):** Elimina el producto de la BD y retorna **`204 No Content`**.
 
-### 4.7 Formulario de Contacto y Bandeja Admin — `/api/contact`
-- **`POST /api/contact` (Público):** Usado por `Contacto.jsx`. Crea un registro con `status: "UNREAD"` y retorna **`201 Created`**.
+### 4.7 Formulario de Contacto y Bandeja Admin — `/api/v1/contact`
+- **`POST /api/v1/contact` (Público):** Usado por `Contacto.jsx`. Crea un registro con `status: "UNREAD"` y retorna **`201 Created`**.
   ```json
   {
     "name": "Camila Soto",
@@ -240,18 +240,18 @@ Todas las solicitudes del frontend pasan por **`http://localhost:8080`** (`api-g
     "message": "Solicito cotización de Mesa dulce para 50 invitados."
   }
   ```
-- **`GET /api/contact?status=UNREAD` (`ADMIN`):** Lista los mensajes ordenados del más reciente al más antiguo (el filtro `status` acepta `UNREAD`, `READ` o `REPLIED`).
-- **`PATCH /api/contact/{id}/read` (`ADMIN`):** Cambia `status` a `"READ"` y retorna **`200 OK`**.
-- **`DELETE /api/contact/{id}` (`ADMIN`):** Elimina el mensaje y retorna **`204 No Content`**.
+- **`GET /api/v1/contact?status=UNREAD` (`ADMIN`):** Lista los mensajes ordenados del más reciente al más antiguo (el filtro `status` acepta `UNREAD`, `READ` o `REPLIED`).
+- **`PATCH /api/v1/contact/{id}/read` (`ADMIN`):** Cambia `status` a `"READ"` y retorna **`200 OK`**.
+- **`DELETE /api/v1/contact/{id}` (`ADMIN`):** Elimina el mensaje y retorna **`204 No Content`**.
 
 ### 4.8 Resumen de Códigos de Respuesta HTTP en la Plataforma
 | Código | Significado en el proyecto | Causa habitual |
 | :--- | :--- | :--- |
 | `200 OK` | Operación exitosa con cuerpo | Login, consultas GET, actualización PUT/PATCH |
 | `201 Created` | Recurso creado | Registro de usuario, creación de producto, envío de contacto |
-| `204 No Content` | Eliminación exitosa sin cuerpo | `DELETE /api/products/{id}` o `DELETE /api/contact/{id}` |
+| `204 No Content` | Eliminación exitosa sin cuerpo | `DELETE /api/v1/products/{id}` o `DELETE /api/v1/contact/{id}` |
 | `400 Bad Request` | Error de validación (`@Valid`) | Campos vacíos, email inválido, precio/stock negativo, password < 6 |
 | `401 Unauthorized` | No autenticado o token inválido | Credenciales incorrectas en login o JWT expirado/malformado |
 | `403 Forbidden` | Sin permisos | Usuario `CLIENT` (o sin token) intentando acceder a rutas `ADMIN` |
 | `404 Not Found` | Recurso inexistente | ID de producto o mensaje no encontrado |
-| `409 Conflict` | Conflicto de negocio | Email ya registrado en `/api/auth/register` |
+| `409 Conflict` | Conflicto de negocio | Email ya registrado en `/api/v1/auth/register` |
