@@ -20,6 +20,18 @@ spring:
     enabled: true
     locations: classpath:db/migration
 
+app:
+  # A dónde vuelve el navegador después de pagar (HashRouter de React)
+  frontend-url: ${FRONTEND_URL:http://localhost:3000}
+
+# Webpay Plus - ambiente de INTEGRACIÓN (credenciales públicas de prueba de Transbank)
+transbank:
+  base-url: ${TRANSBANK_BASE_URL:https://webpay3gint.transbank.cl}
+  commerce-code: ${TRANSBANK_COMMERCE_CODE:597055555532}
+  api-key: ${TRANSBANK_API_KEY:579B532A7440BB0C9079DED94D31EA1615BACEB56610332264630D42D0A36B1C}
+  # Pasa por el gateway → BFF → catalog-service
+  return-url: ${TRANSBANK_RETURN_URL:http://localhost:8080/api/v1/payments/webpay/return}
+
 jwt:
   secret: ${JWT_SECRET:tienda-ecommerce-jwt-secret-key-2025-super-secure-256bits-hs256}
 

@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.List;
 
 public final class ProductDtos {
 
@@ -49,7 +50,14 @@ public final class ProductDtos {
             String category,
             String imageUrl,
             Boolean active,
-            OffsetDateTime createdAt
+            OffsetDateTime createdAt,
+            List<SizeResponse> sizes
+    ) {
+    }
+
+    public record SizeResponse(
+            String label,
+            BigDecimal price
     ) {
     }
 

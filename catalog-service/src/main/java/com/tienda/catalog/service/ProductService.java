@@ -2,6 +2,7 @@ package com.tienda.catalog.service;
 
 import com.tienda.catalog.dto.ProductDtos.ProductRequest;
 import com.tienda.catalog.dto.ProductDtos.ProductResponse;
+import com.tienda.catalog.dto.ProductDtos.SizeResponse;
 import com.tienda.catalog.entity.Product;
 import com.tienda.catalog.exception.ResourceNotFoundException;
 import com.tienda.catalog.repository.ProductRepository;
@@ -86,7 +87,12 @@ public class ProductService {
                 product.getCategory(),
                 product.getImageUrl(),
                 product.getActive(),
-                product.getCreatedAt()
+                product.getCreatedAt(),
+                product.getSizes() == null
+                        ? List.of()
+                        : product.getSizes().stream()
+                                .map(size -> new SizeResponse(size.getLabel(), size.getPrice()))
+                                .toList()
         );
     }
 }
