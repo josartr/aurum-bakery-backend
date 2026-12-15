@@ -47,8 +47,11 @@ class JwtServiceTest {
     void tokenManipulado_noEsValido() {
         JwtService jwtService = new JwtService(SECRET, 60_000);
         String token = jwtService.generateToken(user());
+        int idx = token.lastIndexOf('.') + 5;
+        char replacement = token.charAt(idx) == 'A' ? 'B' : 'A';
+        String tampered = token.substring(0, idx) + replacement + token.substring(idx + 1);
 
-        assertThat(jwtService.isTokenValid(token + "x")).isFalse();
+        assertThat(jwtService.isTokenValid(tampered)).isFalse();
     }
 
     @Test
