@@ -77,14 +77,14 @@ docker compose up -d --build --no-deps catalog-service
 
 - **`user-auth-service` (`db_tienda_users`):**
   - `V1__create_users.sql`: tabla `users` con roles `CLIENT` y `ADMIN`.
-  - `V2__seed_admin.sql`: usuario administrador inicial:
-    - **Email:** `admin@tienda.cl`
-    - **Password:** `admin123`
-    - **Rol:** `ADMIN`
+  - `V2__seed_admin.sql`: usuario administrador inicial (`admin@tienda.cl` / `admin123`).
+  - `V3__add_seller_role.sql`: agrega el rol `SELLER` para panel de vendedor.
 - **`catalog-service` (`db_tienda_catalog`):**
   - `V1__create_products.sql`: tabla `products`.
   - `V2__seed_products.sql`: seed inicial base.
   - `V3__seed_aurum_bakery_products.sql`: reemplaza el seed base por las **24 creaciones reales de Aurum Bakery** (`Pasteles`, `Bollería`, `Galletas`, `Tortas`, `Panadería`, `Brunch`).
+  - `V4__create_product_sizes.sql`: tabla `product_sizes` con 3 tamaños por torta.
+  - `V5__create_orders.sql`: tablas `customer_orders` y `order_items` para checkout Webpay Plus.
 - **`contact-service` (`db_tienda_contact`):**
   - `V1__create_contact_messages.sql`: tabla `contact_messages` con estado `UNREAD`, `READ`, `REPLIED`.
 
@@ -96,8 +96,9 @@ Todas las rutas están **versionadas** bajo `/api/v1`. Roles: `CLIENT`, `SELLER`
 
 | Método | Ruta | Acceso | Descripción |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/v1/auth/register` | Público | Registra un cliente (`CLIENT`) y retorna JWT + `_links` HATEOAS |
-| `POST` | `/api/v1/auth/login` | Público | Valida credenciales y retorna JWT + `_links` HATEOAS |
+| `POST` | `/api/v1/auth/register` | Público | Registra un cliente (`CLIENT`) y retorna JWT + `refreshToken` + `_links` HATEOAS |
+| `POST` | `/api/v1/auth/login` | Público | Valida credenciales y retorna JWT + `refreshToken` + `_links` HATEOAS |
+| `POST` | `/api/v1/auth/refresh` | Público | Valida un `refreshToken` vigente y emite un nuevo par de tokens JWT |
 | `GET` | `/api/v1/users` | `ADMIN` | Lista todos los usuarios registrados |
 | `GET` | `/api/v1/bff/catalog-view` | Público | Productos activos (con tamaños), categorías únicas y total |
 | `GET` | `/api/v1/bff/admin-dashboard` | `ADMIN` | Métricas agregadas de 3 microservicios en paralelo |
@@ -146,12 +147,16 @@ Tarjetas de prueba: **VISA `4051 8856 0044 6623`** (aprobada), CVV `123`, cualqu
 ```
 
 - `catalog-service`: `ProductServiceTest`, `OrderServiceTest` (precios desde BD, stock, tamaños, commit aprobado/rechazado, idempotencia).
-- `user-auth-service`: `AuthServiceTest` (BCrypt, rol CLIENT, email duplicado, credenciales inválidas), `JwtServiceTest` (claims, expiración, firma).
+- `user-auth-service`: `AuthServiceTest` (BCrypt, rol CLIENT, email duplicado, credenciales inválidas, renovación JWT), `JwtServiceTest` (claims, expiración, firma, refresh token).
 
 ---
 
 ## 5. Documentación Complementaria y Pruebas
 
+- **Documento ERS:** [`docs/ERS_AURUM_BAKERY.md`](docs/ERS_AURUM_BAKERY.md)
+- **Manual de Usuario:** [`docs/MANUAL_DE_USUARIO.md`](docs/MANUAL_DE_USUARIO.md)
+- **Documento de Cobertura del Testing:** [`docs/COBERTURA_TESTING.md`](docs/COBERTURA_TESTING.md)
+- **Informe de APIs e Integración:** [`docs/INFORME_INTEGRACION_AURUM_BAKERY.md`](docs/INFORME_INTEGRACION_AURUM_BAKERY.md)
 - **Bitácora, arquitectura de conexión, guía de estudio y explicación de solicitudes HTTP:** [`docs/BITACORA_GUIA_ESTUDIO_HTTP.md`](docs/BITACORA_GUIA_ESTUDIO_HTTP.md)
 - **Colección Postman:** [`docs/AurumBakery.postman_collection.json`](docs/AurumBakery.postman_collection.json) (Import → File; ejecuta primero los logins)
 - **Colección HTTP ejecutable (IntelliJ / VS Code REST Client):** [`docs/api-requests.http`](docs/api-requests.http)

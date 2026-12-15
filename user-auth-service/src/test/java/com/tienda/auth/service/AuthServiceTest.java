@@ -2,12 +2,14 @@ package com.tienda.auth.service;
 
 import com.tienda.auth.dto.AuthDtos.AuthResponse;
 import com.tienda.auth.dto.AuthDtos.LoginRequest;
+import com.tienda.auth.dto.AuthDtos.RefreshRequest;
 import com.tienda.auth.dto.AuthDtos.RegisterRequest;
 import com.tienda.auth.entity.Role;
 import com.tienda.auth.entity.User;
 import com.tienda.auth.exception.BusinessException;
 import com.tienda.auth.repository.UserRepository;
 import com.tienda.auth.security.JwtService;
+import io.jsonwebtoken.Claims;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -22,6 +24,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -47,6 +50,7 @@ class AuthServiceTest {
         when(passwordEncoder.encode("secreto1")).thenReturn("$2a$hash");
         when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
         when(jwtService.generateToken(any(User.class))).thenReturn("jwt-token");
+        when(jwtService.generateRefreshToken(any(User.class))).thenReturn("refresh-token");
 
         AuthResponse response = authService.register(
                 new RegisterRequest(" Nuevo ", "NUEVO@aurum.cl", "secreto1")).getContent();
@@ -60,6 +64,7 @@ class AuthServiceTest {
         assertThat(saved.getPassword()).isEqualTo("$2a$hash");       // nunca texto plano
         assertThat(saved.getEmail()).isEqualTo("nuevo@aurum.cl");
         assertThat(response.token()).isEqualTo("jwt-token");
+        assertThat(response.refreshToken()).isEqualTo("refresh-token");
     }
 
     @Test
@@ -82,5 +87,32 @@ class AuthServiceTest {
                 .isInstanceOf(BusinessException.class)
                 .satisfies(ex -> assertThat(((BusinessException) ex).getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED));
         verify(jwtService, never()).generateToken(any());
+    }
+
+    @Test
+    void refresh_tokenValido_emiteNuevoParDeTokens() {
+        User user = User.builder().id(1L).email("cliente@aurum.cl").fullName("Cliente").role(Role.CLIENT).build();
+        Claims claims = mock(Claims.class);
+        when(jwtService.isRefreshTokenValid("old-refresh")).thenReturn(true);
+        when(jwtService.parseClaims("old-refresh")).thenReturn(claims);
+        when(claims.getSubject()).thenReturn("cliente@aurum.cl");
+        when(userRepository.findByEmailIgnoreCase("cliente@aurum.cl")).thenReturn(Optional.of(user));
+        when(jwtService.generateToken(user)).thenReturn("new-access");
+        when(jwtService.generateRefreshToken(user)).thenReturn("new-refresh");
+
+        AuthResponse response = authService.refresh(new RefreshRequest("old-refresh")).getContent();
+
+        assertThat(response.token()).isEqualTo("new-access");
+        assertThat(response.refreshToken()).isEqualTo("new-refresh");
+        assertThat(response.email()).isEqualTo("cliente@aurum.cl");
+    }
+
+    @Test
+    void refresh_tokenInvalido_lanza401() {
+        when(jwtService.isRefreshTokenValid("invalido")).thenReturn(false);
+
+        assertThatThrownBy(() -> authService.refresh(new RefreshRequest("invalido")))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(ex -> assertThat(((BusinessException) ex).getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED));
     }
 }

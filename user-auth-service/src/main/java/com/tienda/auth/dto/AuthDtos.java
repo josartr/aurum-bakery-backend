@@ -37,8 +37,15 @@ public final class AuthDtos {
     ) {
     }
 
+    public record RefreshRequest(
+            @NotBlank(message = "El refresh token es obligatorio")
+            String refreshToken
+    ) {
+    }
+
     public record AuthResponse(
             String token,
+            String refreshToken,
             String email,
             Role role,
             String fullName

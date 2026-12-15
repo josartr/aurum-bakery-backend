@@ -47,7 +47,32 @@ class JwtServiceTest {
     void tokenManipulado_noEsValido() {
         JwtService jwtService = new JwtService(SECRET, 60_000);
         String token = jwtService.generateToken(user());
+        int idx = token.lastIndexOf('.') + 5;
+        char replacement = token.charAt(idx) == 'A' ? 'B' : 'A';
+        String tampered = token.substring(0, idx) + replacement + token.substring(idx + 1);
 
-        assertThat(jwtService.isTokenValid(token + "x")).isFalse();
+        assertThat(jwtService.isTokenValid(tampered)).isFalse();
+    }
+
+    @Test
+    void refreshToken_seGeneraYValidaCorrectamente() {
+        JwtService jwtService = new JwtService(SECRET, 60_000, 120_000);
+
+        String refreshToken = jwtService.generateRefreshToken(user());
+        Claims claims = jwtService.parseClaims(refreshToken);
+
+        assertThat(jwtService.isRefreshTokenValid(refreshToken)).isTrue();
+        assertThat(claims.getSubject()).isEqualTo("sofia@aurum.cl");
+        assertThat(claims.get("type", String.class)).isEqualTo("refresh");
+    }
+
+    @Test
+    void accessToken_noEsAceptadoComoRefreshToken() {
+        JwtService jwtService = new JwtService(SECRET, 60_000, 120_000);
+
+        String accessToken = jwtService.generateToken(user());
+
+        assertThat(jwtService.isTokenValid(accessToken)).isTrue();
+        assertThat(jwtService.isRefreshTokenValid(accessToken)).isFalse();
     }
 }
