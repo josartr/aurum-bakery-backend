@@ -50,4 +50,26 @@ class JwtServiceTest {
 
         assertThat(jwtService.isTokenValid(token + "x")).isFalse();
     }
+
+    @Test
+    void refreshToken_seGeneraYValidaCorrectamente() {
+        JwtService jwtService = new JwtService(SECRET, 60_000, 120_000);
+
+        String refreshToken = jwtService.generateRefreshToken(user());
+        Claims claims = jwtService.parseClaims(refreshToken);
+
+        assertThat(jwtService.isRefreshTokenValid(refreshToken)).isTrue();
+        assertThat(claims.getSubject()).isEqualTo("sofia@aurum.cl");
+        assertThat(claims.get("type", String.class)).isEqualTo("refresh");
+    }
+
+    @Test
+    void accessToken_noEsAceptadoComoRefreshToken() {
+        JwtService jwtService = new JwtService(SECRET, 60_000, 120_000);
+
+        String accessToken = jwtService.generateToken(user());
+
+        assertThat(jwtService.isTokenValid(accessToken)).isTrue();
+        assertThat(jwtService.isRefreshTokenValid(accessToken)).isFalse();
+    }
 }
