@@ -5,10 +5,12 @@ build/
 !gradle/wrapper/gradle-wrapper.jar
 
 # IntelliJ
-.idea/workspace.xml
-.idea/shelf/
+.idea/
 out/
 *.iml
+
+# Node (si se ejecuta accidentalmente)
+node_modules/
 
 # Entorno (secretos)
 .env
