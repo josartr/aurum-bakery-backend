@@ -4,12 +4,14 @@ import com.tienda.auth.controller.AuthController;
 import com.tienda.auth.controller.UserController;
 import com.tienda.auth.dto.AuthDtos.AuthResponse;
 import com.tienda.auth.dto.AuthDtos.LoginRequest;
+import com.tienda.auth.dto.AuthDtos.RefreshRequest;
 import com.tienda.auth.dto.AuthDtos.RegisterRequest;
 import com.tienda.auth.entity.Role;
 import com.tienda.auth.entity.User;
 import com.tienda.auth.exception.BusinessException;
 import com.tienda.auth.repository.UserRepository;
 import com.tienda.auth.security.JwtService;
+import io.jsonwebtoken.Claims;
 import lombok.RequiredArgsConstructor;
 import org.springframework.hateoas.EntityModel;
 import org.springframework.hateoas.Link;
@@ -44,7 +46,8 @@ public class AuthService {
 
         User saved = userRepository.save(newUser);
         String token = jwtService.generateToken(saved);
-        AuthResponse response = new AuthResponse(token, saved.getEmail(), saved.getRole(), saved.getFullName());
+        String refreshToken = jwtService.generateRefreshToken(saved);
+        AuthResponse response = new AuthResponse(token, refreshToken, saved.getEmail(), saved.getRole(), saved.getFullName());
 
         return toAuthModel(response, true);
     }
@@ -59,7 +62,27 @@ public class AuthService {
         }
 
         String token = jwtService.generateToken(user);
-        AuthResponse response = new AuthResponse(token, user.getEmail(), user.getRole(), user.getFullName());
+        String refreshToken = jwtService.generateRefreshToken(user);
+        AuthResponse response = new AuthResponse(token, refreshToken, user.getEmail(), user.getRole(), user.getFullName());
+
+        return toAuthModel(response, false);
+    }
+
+    @Transactional(readOnly = true)
+    public EntityModel<AuthResponse> refresh(RefreshRequest request) {
+        String incomingRefreshToken = request.refreshToken().trim();
+        if (!jwtService.isRefreshTokenValid(incomingRefreshToken)) {
+            throw new BusinessException("Refresh token inválido o expirado", HttpStatus.UNAUTHORIZED);
+        }
+
+        Claims claims = jwtService.parseClaims(incomingRefreshToken);
+        String email = claims.getSubject();
+        User user = userRepository.findByEmailIgnoreCase(email)
+                .orElseThrow(() -> new BusinessException("Usuario no encontrado para el token", HttpStatus.UNAUTHORIZED));
+
+        String newToken = jwtService.generateToken(user);
+        String newRefreshToken = jwtService.generateRefreshToken(user);
+        AuthResponse response = new AuthResponse(newToken, newRefreshToken, user.getEmail(), user.getRole(), user.getFullName());
 
         return toAuthModel(response, false);
     }
@@ -72,6 +95,7 @@ public class AuthService {
         } else {
             model.add(linkTo(methodOn(AuthController.class).login(null)).withSelfRel());
         }
+        model.add(linkTo(methodOn(AuthController.class).refresh(null)).withRel("refresh"));
         model.add(Link.of("/api/v1/products", "catalog"));
         model.add(Link.of("/api/v1/bff/catalog-view", "catalog-view"));
         if (response.role() == Role.SELLER) {
